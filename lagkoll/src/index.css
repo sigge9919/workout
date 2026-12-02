@@ -1,0 +1,44 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-ink: #0b1220;
+  --color-surface: #111a2b;
+  --color-surface-2: #18233a;
+  --color-line: #26334d;
+  --color-text: #e8edf5;
+  --color-muted: #8c99b0;
+  --color-accent: #f5b942;
+  --color-win: #4fc48a;
+  --color-draw: #9aa7bd;
+  --color-loss: #ee6b6b;
+  /* Diagram: "vi" och "de" – skiljs åt både i färg och ljushet. */
+  --color-us: #c98a1e;
+  --color-them: #6d87c9;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+}
+
+html,
+body {
+  background: var(--color-ink);
+  color: var(--color-text);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+}
+
+input[type='date']::-webkit-calendar-picker-indicator,
+input[type='time']::-webkit-calendar-picker-indicator {
+  filter: invert(0.8);
+}

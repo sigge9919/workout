@@ -7,3 +7,5 @@ data/running-analysis.json
 .DS_Store
 andrum/dist/
 andrum/*.tsbuildinfo
+lagkoll/dist/
+lagkoll/*.tsbuildinfo
