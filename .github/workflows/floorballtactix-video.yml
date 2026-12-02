@@ -42,6 +42,17 @@ jobs:
             echo "::error::Lägg in MODAL_TOKEN_ID och MODAL_TOKEN_SECRET under Settings → Secrets and variables → Actions."
             exit 1
           fi
+          # Ta bort mellanslag/radbrytningar som följt med när värdena klistrades in,
+          # och visa formen (inte värdet) så att fel värde går att känna igen.
+          for k in MODAL_TOKEN_ID MODAL_TOKEN_SECRET; do
+            v=$(printf '%s' "${!k}" | tr -d '[:space:]"'"'")
+            echo "::add-mask::$v"
+            [ "$v" != "${!k}" ] && echo "$k: mellanslag, radbrytning eller citattecken togs bort"
+            echo "$k: ${#v} tecken, börjar med ${v:0:3}"
+            echo "$k=$v" >> "$GITHUB_ENV"
+            want=ak-; [ "$k" = MODAL_TOKEN_SECRET ] && want=as-
+            [ "${v:0:3}" = "$want" ] || echo "::warning::$k ska börja med $want"
+          done
       - run: pip install modal
       - name: Driftsätt
         working-directory: innebandy/worker
