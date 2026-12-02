@@ -65,7 +65,7 @@ class Dispatcher:
     def transcode(self, job: JobRef, original_key: str) -> None:
         if self.settings.worker_mode == "modal":
             import modal
-            fn = modal.Function.from_name("innebandy-worker", "transcode_job")
+            fn = modal.Function.from_name(os.environ.get("MODAL_APP_NAME", "innebandy-worker"), "transcode_job")
             fn.spawn(job.job_id, job.token, original_key)
             return
         report = Reporter(self.settings.supabase_url, self.settings.supabase_anon_key, job)
