@@ -1,0 +1,72 @@
+# Driftsätter videotjänsten för FloorballTactix (innebandy/api + innebandy/worker)
+# på Modal som appen "floorballtactix-video". Den befintliga analysappens
+# instans (innebandy-worker) påverkas inte.
+#
+# Kräver repo-secrets MODAL_TOKEN_ID och MODAL_TOKEN_SECRET, och en Modal-secret
+# som heter floorballtactix-video (se innebandyappen/docs/videoanalys.md).
+name: FloorballTactix – videotjänst på Modal
+
+on:
+  push:
+    paths:
+      - 'innebandy/api/**'
+      - 'innebandy/worker/**'
+      - '.github/workflows/floorballtactix-video.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: floorballtactix-video
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      MODAL_APP_NAME: floorballtactix-video
+      CORS_ORIGINS: https://floorballtactix.com,https://www.floorballtactix.com,http://localhost:8080
+      # Netlifys förhandsvisningar (deploy previews) av sajten.
+      CORS_ORIGIN_REGEX: https://[a-z0-9-]+--[a-z0-9-]+[.]netlify[.]app  # [.] i stället för \. (Modal tål inte backslash i ENV)
+    defaults:
+      run:
+        shell: bash  # -eo pipefail, så att ett fel i modal deploy inte döljs av tee
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Kontrollera nycklar
+        run: |
+          if [ -z "$MODAL_TOKEN_ID" ] || [ -z "$MODAL_TOKEN_SECRET" ]; then
+            echo "::error::Lägg in MODAL_TOKEN_ID och MODAL_TOKEN_SECRET under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          # Ta bort mellanslag/radbrytningar som följt med när värdena klistrades in,
+          # och visa formen (inte värdet) så att fel värde går att känna igen.
+          for k in MODAL_TOKEN_ID MODAL_TOKEN_SECRET; do
+            v=$(printf '%s' "${!k}" | tr -d '[:space:]"'"'")
+            echo "::add-mask::$v"
+            [ "$v" != "${!k}" ] && echo "$k: mellanslag, radbrytning eller citattecken togs bort"
+            echo "$k: ${#v} tecken, börjar med ${v:0:3}"
+            echo "$k=$v" >> "$GITHUB_ENV"
+            want=ak-; [ "$k" = MODAL_TOKEN_SECRET ] && want=as-
+            [ "${v:0:3}" = "$want" ] || echo "::warning::$k ska börja med $want"
+          done
+      - run: pip install modal
+      - name: Driftsätt
+        working-directory: innebandy/worker
+        run: modal deploy modal_app.py 2>&1 | tee deploy.log
+      - name: Hälsokontroll
+        working-directory: innebandy/worker
+        run: |
+          url=$(grep -oE 'https://[a-z0-9-]+--floorballtactix-video-api[a-z0-9.-]*\.modal\.run' deploy.log | head -1)
+          if [ -z "$url" ]; then echo "::error::Hittade ingen API-adress i utskriften."; exit 1; fi
+          echo "API: $url"
+          echo "### Videotjänstens adress: $url" >> "$GITHUB_STEP_SUMMARY"
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS "$url/health"; then echo; exit 0; fi
+            sleep 10
+          done
+          echo "::error::$url/health svarar inte."
+          exit 1
